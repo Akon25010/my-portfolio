@@ -1,5 +1,3 @@
-document.documentElement.classList.add("gate-locked");
-
 (function(){
   "use strict";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
