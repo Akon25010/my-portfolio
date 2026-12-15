@@ -1,13 +1,14 @@
+document.documentElement.classList.add("gate-locked");
 
 (function(){
   "use strict";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---- Language switch (Japanese / English) ---- */
-  var TITLES = { ja: "サプコタ プラティク | ポートフォリオ", en: "Pratik Sapkota | Portfolio" };
+  var TITLES = { ja: "サプコタ プラティク | ポートフォリオ", en: "Sapkota Pratik | Portfolio" };
   var HERO_NAME = {
     ja: 'サプコタ<br><span class="grad">プラティク</span>',
-    en: 'Pratik<br><span class="grad">Sapkota</span>'
+    en: 'Sapkota<br><span class="grad">Pratik</span>'
   };
   var WORDS = {
     ja: [
@@ -66,6 +67,8 @@
 
   var langJaBtn = document.getElementById("langJa");
   var langEnBtn = document.getElementById("langEn");
+  var gateLangJaBtn = document.getElementById("gateLangJa");
+  var gateLangEnBtn = document.getElementById("gateLangEn");
   function setLang(lang){
     currentLang = lang;
     document.documentElement.lang = lang === "ja" ? "ja" : "en";
@@ -91,12 +94,20 @@
     langEnBtn.classList.toggle("active", lang === "en");
     langJaBtn.setAttribute("aria-pressed", lang === "ja" ? "true" : "false");
     langEnBtn.setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+    gateLangJaBtn.classList.toggle("active", lang === "ja");
+    gateLangEnBtn.classList.toggle("active", lang === "en");
+    gateLangJaBtn.setAttribute("aria-pressed", lang === "ja" ? "true" : "false");
+    gateLangEnBtn.setAttribute("aria-pressed", lang === "en" ? "true" : "false");
     var result = document.getElementById("result");
     if (result) result.textContent = "";
+    var pcResultEl = document.getElementById("pcResult");
+    if (pcResultEl) pcResultEl.textContent = "";
     startTyping();
   }
   langJaBtn.addEventListener("click", function(){ setLang("ja"); });
   langEnBtn.addEventListener("click", function(){ setLang("en"); });
+  gateLangJaBtn.addEventListener("click", function(){ setLang("ja"); });
+  gateLangEnBtn.addEventListener("click", function(){ setLang("en"); });
   setLang(currentLang);
 
   /* ---- Scroll reveal + skill bars ---- */
@@ -176,10 +187,162 @@
     modal.classList.remove("open");
     if (lastFocus) lastFocus.focus();
   }
-  works.forEach(function(w){ w.addEventListener("click", function(){ openModal(w); }); });
+  works.forEach(function(w){
+    if (w.hasAttribute("data-external")) return; /* live-app link card: opens the app, no modal */
+    w.addEventListener("click", function(){ openModal(w); });
+  });
   document.getElementById("modalClose").addEventListener("click", closeModal);
   modal.addEventListener("click", function(e){ if (e.target === modal) closeModal(); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && modal.classList.contains("open")) closeModal(); });
+
+
+  /* ---- Pull-cord login card: drag / tap / Enter the cord, card opens, every pull a new color ---- */
+  var pcStage = document.getElementById("pcStage");
+  var pcHandle = document.getElementById("pcHandle");
+  var pcCord = document.getElementById("pcCord");
+  var pcCard = document.getElementById("pcCard");
+  var pcColors = [
+    { name: "Sky Blue", c: "#38bdf8", c2: "#0284c7" },
+    { name: "Violet",   c: "#a78bfa", c2: "#7c3aed" },
+    { name: "Pink",     c: "#f472b6", c2: "#db2777" },
+    { name: "Green",    c: "#4ade80", c2: "#16a34a" },
+    { name: "Amber",    c: "#fbbf24", c2: "#d97706" },
+    { name: "Teal",     c: "#2dd4bf", c2: "#0d9488" },
+    { name: "Coral",    c: "#fb7185", c2: "#e11d48" }
+  ];
+  var pcIndex = 0, pcCount = 0;
+  function pcBase(){ return window.innerWidth <= 760 ? 96 : 104; }
+  function pcSnapBack(){
+    pcCord.style.transition = reduceMotion ? "none" : "height .5s cubic-bezier(.2,1.6,.3,1)";
+    pcCord.style.height = pcBase() + "px";
+  }
+  function pcSwing(){
+    if (reduceMotion) return;
+    pcStage.classList.remove("pc-swing");
+    void pcStage.offsetWidth;
+    pcStage.classList.add("pc-swing");
+  }
+  function doPull(fromDrag){
+    var wasOpen = pcStage.classList.contains("pc-open");
+    pcIndex = (pcIndex + 1) % pcColors.length;
+    pcCount++;
+    var col = pcColors[pcIndex];
+    pcStage.style.setProperty("--pc", col.c);
+    pcStage.style.setProperty("--pc2", col.c2);
+    pcStage.classList.add("pc-open");
+    document.getElementById("pcColorName").textContent = col.name;
+    document.getElementById("pcCount").textContent = pcCount;
+    if (wasOpen) {
+      pcCard.classList.remove("pc-pop");
+      void pcCard.offsetWidth;
+      pcCard.classList.add("pc-pop");
+    }
+    if (!wasOpen && document.documentElement.classList.contains("gate-locked")) {
+      setTimeout(function(){
+        pcCard.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      }, reduceMotion ? 0 : 350);
+    }
+    if (fromDrag) { pcSnapBack(); pcSwing(); }
+    else if (reduceMotion) { pcCord.style.height = pcBase() + "px"; }
+    else {
+      pcCord.style.transition = "height .13s ease-out";
+      pcCord.style.height = (pcBase() + 74) + "px";
+      setTimeout(function(){ pcSnapBack(); pcSwing(); }, 140);
+    }
+  }
+  window.addEventListener("resize", function(){ if (pcStartY === null) pcSnapBack(); });
+  pcStage.addEventListener("animationend", function(e){
+    if (e.target.classList && e.target.classList.contains("pc-cord-wrap")) {
+      pcStage.classList.remove("pc-swing");
+    }
+  });
+  var pcStartY = null, pcDy = 0;
+  pcHandle.addEventListener("pointerdown", function(e){
+    pcStartY = e.clientY;
+    pcDy = 0;
+    pcCord.style.transition = "none";
+    if (pcHandle.setPointerCapture) {
+      try { pcHandle.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    e.preventDefault();
+  });
+  pcHandle.addEventListener("pointermove", function(e){
+    if (pcStartY === null) return;
+    pcDy = Math.max(0, Math.min(120, e.clientY - pcStartY));
+    pcCord.style.height = (pcBase() + pcDy) + "px";
+  });
+  pcHandle.addEventListener("pointerup", function(){
+    if (pcStartY === null) return;
+    var dy = pcDy;
+    pcStartY = null; pcDy = 0;
+    if (dy > 50) doPull(true);        /* pulled far enough */
+    else if (dy < 8) doPull(false);   /* simple tap */
+    else pcSnapBack();                /* not far enough: cord springs back */
+  });
+  pcHandle.addEventListener("pointercancel", function(){
+    pcStartY = null; pcDy = 0; pcSnapBack();
+  });
+  pcHandle.addEventListener("click", function(e){
+    if (e.detail === 0) doPull(false); /* keyboard Enter / Space */
+  });
+  document.getElementById("pcClose").addEventListener("click", function(){
+    pcStage.classList.remove("pc-open");
+    pcHandle.focus();
+  });
+  var pcPass = document.getElementById("pcPass");
+  document.getElementById("pcShow").addEventListener("click", function(){
+    pcPass.type = pcPass.type === "password" ? "text" : "password";
+    pcPass.focus();
+  });
+  var pcEmail = document.getElementById("pcEmail");
+  var pcUnlocking = false;
+  function unlockPortfolio(){
+    pcEmail.value = "";
+    pcPass.value = "";
+    pcUnlocking = false;
+    document.documentElement.classList.remove("gate-locked");
+    window.scrollTo(0, 0);
+    var heroName = document.getElementById("heroName");
+    heroName.setAttribute("tabindex", "-1");
+    heroName.focus({ preventScroll: true });
+  }
+  function lockPortfolio(){
+    pcEmail.value = "";
+    pcPass.value = "";
+    document.getElementById("pcResult").textContent = "";
+    pcStage.classList.add("pc-open");
+    document.documentElement.classList.add("gate-locked");
+    document.getElementById("pullcord").scrollTop = 0;
+    window.scrollTo(0, 0);
+    pcHandle.focus();
+  }
+  document.getElementById("reopenGate").addEventListener("click", lockPortfolio);
+  document.getElementById("pcForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if (pcUnlocking) return;
+    var e = pcEmail.value.trim();
+    var r = document.getElementById("pcResult");
+    var ja = currentLang === "ja";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
+      r.textContent = ja ? "正しいメールアドレスを入力してください。" : "Please enter a valid email address.";
+      r.style.color = "var(--err)";
+      pcEmail.focus();
+      return;
+    }
+    if (pcPass.value.length < 4) {
+      r.textContent = ja ? "パスワードは4文字以上で入力してください。" : "Please enter a password of 4 or more characters.";
+      r.style.color = "var(--err)";
+      pcPass.focus();
+      return;
+    }
+    r.textContent = ja ? "ログイン成功！ポートフォリオへようこそ。"
+                       : "Login OK! Welcome to my portfolio.";
+    r.style.color = "var(--ok)";
+    pcUnlocking = true;
+    if (reduceMotion) { unlockPortfolio(); return; }
+    setTimeout(unlockPortfolio, 520);
+  });
+
 
   /* ---- Form validation (demo: validates input in-page, nothing is sent) ---- */
   document.getElementById("contactForm").addEventListener("submit", function(ev){
