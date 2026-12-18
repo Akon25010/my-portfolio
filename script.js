@@ -1,3 +1,4 @@
+document.documentElement.classList.add("gate-locked");
 (function(){
   "use strict";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,6 +102,7 @@
     var pcResultEl = document.getElementById("pcResult");
     if (pcResultEl) pcResultEl.textContent = "";
     startTyping();
+    updateSpy(); /* nav link widths change with the language: re-place the light */
   }
   langJaBtn.addEventListener("click", function(){ setLang("ja"); });
   langEnBtn.addEventListener("click", function(){ setLang("en"); });
@@ -154,6 +156,64 @@
     var max = h.scrollHeight - h.clientHeight;
     progress.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
   }, { passive: true });
+
+  /* ---- Scroll-spy light: as you scroll into a section, a glowing light slides
+         behind that section's link in the top nav, in that section's colour.
+         The top progress bar takes the same colour. ---- */
+  var navLightEl = document.getElementById("navLight");
+  var spyLinks = document.querySelectorAll(".nav-links a[href^='#']");
+  var spySections = [];
+  spyLinks.forEach(function(link){
+    var sec = document.getElementById(link.getAttribute("href").slice(1));
+    if (sec) spySections.push(sec);
+  });
+  function setActiveSection(id){
+    var activeLink = null;
+    spyLinks.forEach(function(link){
+      var on = link.getAttribute("href") === "#" + id;
+      link.classList.toggle("active", on);
+      if (on) { link.setAttribute("aria-current", "true"); activeLink = link; }
+      else link.removeAttribute("aria-current");
+    });
+    if (!activeLink || !activeLink.offsetWidth) {
+      navLightEl.style.opacity = "0";        /* hero / top of page: no light yet */
+      progress.style.background = "";        /* back to the default gradient */
+      return;
+    }
+    var color = getComputedStyle(activeLink).getPropertyValue("--c").trim() || "#38bdf8";
+    navLightEl.style.setProperty("--c", color);
+    navLightEl.style.width = activeLink.offsetWidth + "px";
+    navLightEl.style.height = activeLink.offsetHeight + "px";
+    navLightEl.style.transform =
+      "translate(" + activeLink.offsetLeft + "px," + activeLink.offsetTop + "px)";
+    navLightEl.style.opacity = "1";
+    progress.style.background = color;
+  }
+  function updateSpy(){
+    if (!navLightEl) return;
+    if (document.documentElement.classList.contains("gate-locked")) return;
+    var probe = window.scrollY + window.innerHeight * 0.38;
+    var id = null;
+    spySections.forEach(function(sec){
+      if (sec.getBoundingClientRect().top + window.scrollY <= probe) id = sec.id;
+    });
+    var h = document.documentElement;
+    if (window.scrollY + window.innerHeight >= h.scrollHeight - 4 && spySections.length) {
+      id = spySections[spySections.length - 1].id;   /* bottom of page = Contact */
+    }
+    setActiveSection(id);
+  }
+  var spyTicking = false;
+  window.addEventListener("scroll", function(){
+    if (spyTicking) return;
+    spyTicking = true;
+    requestAnimationFrame(function(){ spyTicking = false; updateSpy(); });
+  }, { passive: true });
+  window.addEventListener("resize", updateSpy);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function(){ updateSpy(); });
+  }
+  updateSpy();
 
   /* ---- Works filter ---- */
   var filterBtns = document.querySelectorAll(".filter button");
@@ -300,6 +360,7 @@
     pcUnlocking = false;
     document.documentElement.classList.remove("gate-locked");
     window.scrollTo(0, 0);
+    requestAnimationFrame(updateSpy); /* nav is visible now: place the light */
     var heroName = document.getElementById("heroName");
     heroName.setAttribute("tabindex", "-1");
     heroName.focus({ preventScroll: true });
